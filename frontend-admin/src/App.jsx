@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import confetti from 'canvas-confetti';
 import { Button } from './components/Button';
 import { Card } from './components/Card';
@@ -7,7 +7,8 @@ import { WinnerList } from './components/WinnerList';
 import { Background } from './components/Background';
 import { Toast } from './components/Toast';
 import { EMPLOYEES } from './data/employees';
-import { Image } from 'lucide-react';
+import { importRoster } from './utils/importRoster';
+import { Upload, RotateCcw, Users } from 'lucide-react';
 
 const PRIZE_CONFIG = [
   { name: '三等奖', count: 3 },
@@ -15,16 +16,20 @@ const PRIZE_CONFIG = [
   { name: '一等奖', count: 1 },
 ];
 
+const TOTAL_PRIZE_COUNT = PRIZE_CONFIG.reduce((sum, p) => sum + p.count, 0);
+
 function App() {
-  // State
-  const [isActive, setIsActive] = useState(false); // 整个抽奖活动是否开始
-  const [candidates, setCandidates] = useState([]); // 候选人池
+  const [isActive, setIsActive] = useState(false);
+  const [candidates, setCandidates] = useState([]);
   const [winners, setWinners] = useState({ '三等奖': [], '二等奖': [], '一等奖': [] });
-  const [currentTierIndex, setCurrentTierIndex] = useState(0); // 当前奖项索引 (0: 三等奖, 1: 二等奖...)
+  const [currentTierIndex, setCurrentTierIndex] = useState(0);
   const [isRolling, setIsRolling] = useState(false);
   const [toastMsg, setToastMsg] = useState(null);
-  const [currentWinner, setCurrentWinner] = useState(null); // 当前抽中的员工
-  const [isProcessing, setIsProcessing] = useState(false); // 防止快速重复操作
+  const [currentWinner, setCurrentWinner] = useState(null);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
+  const [rosterSource, setRosterSource] = useState('default');
+  const fileInputRef = useRef(null);
 
   // Derived State
   const currentTier = PRIZE_CONFIG[currentTierIndex];
@@ -32,11 +37,8 @@ function App() {
 
   // Effects
   useEffect(() => {
-    // Initialize
-    if (!isActive) {
-      resetGame();
-    }
-  }, [isActive]);
+    setCandidates([...EMPLOYEES]);
+  }, []);
 
   const resetGame = () => {
     setCandidates([...EMPLOYEES]);
@@ -46,16 +48,75 @@ function App() {
     setToastMsg(null);
     setCurrentWinner(null);
     setIsProcessing(false);
+    setRosterSource('default');
+  };
+
+  const handleImport = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (isActive) {
+      setToastMsg({ type: 'error', text: '抽奖已开始，无法导入花名册' });
+      e.target.value = '';
+      return;
+    }
+
+    setIsImporting(true);
+    try {
+      const result = await importRoster(file, TOTAL_PRIZE_COUNT);
+      if (result.success) {
+        setCandidates([...result.names]);
+        setRosterSource(file.name);
+        setToastMsg({ type: 'success', text: `导入成功！共 ${result.count} 人` });
+      } else {
+        setToastMsg({ type: 'error', text: result.error });
+      }
+    } catch {
+      setToastMsg({ type: 'error', text: '导入失败，请检查文件格式' });
+    } finally {
+      setIsImporting(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleRestoreDefaults = () => {
+    if (isActive) {
+      setToastMsg({ type: 'error', text: '抽奖已开始，无法恢复默认数据' });
+      return;
+    }
+    setCandidates([...EMPLOYEES]);
+    setRosterSource('default');
+    setToastMsg({ type: 'info', text: '已恢复默认演示数据' });
   };
 
   const handleStartGame = () => {
+    if (candidates.length === 0) {
+      setToastMsg({ type: 'error', text: '候选人池为空，请先导入花名册或恢复默认数据' });
+      return;
+    }
+    if (candidates.length < TOTAL_PRIZE_COUNT) {
+      setToastMsg({ type: 'error', text: `候选人数(${candidates.length})少于总中奖名额(${TOTAL_PRIZE_COUNT})` });
+      return;
+    }
     setIsActive(true);
-    resetGame();
+    setWinners({ '三等奖': [], '二等奖': [], '一等奖': [] });
+    setCurrentTierIndex(0);
+    setIsRolling(false);
+    setToastMsg(null);
+    setCurrentWinner(null);
+    setIsProcessing(false);
     setToastMsg({ type: 'info', text: '年会抽奖正式开始！' });
   };
 
   const handleEndGame = () => {
     setIsActive(false);
+    setCandidates([...EMPLOYEES]);
+    setRosterSource('default');
+    setWinners({ '三等奖': [], '二等奖': [], '一等奖': [] });
+    setCurrentTierIndex(0);
+    setIsRolling(false);
+    setCurrentWinner(null);
+    setIsProcessing(false);
     setToastMsg({ type: 'info', text: '数据已清零' });
   };
 
@@ -254,7 +315,63 @@ function App() {
 
         {/* Right: Info / Placeholder (3 cols) - Can be used for rules or next prize info */}
         <div className="col-span-3 h-full flex flex-col gap-4">
-           <Card title="当前奖项" className="h-1/3 flex flex-col items-center justify-center">
+           <Card title="花名册导入" className="flex flex-col gap-2 px-4 py-3">
+              <div className="flex items-center gap-2 text-sm text-gray-500">
+                <Users size={14} />
+                <span>候选人: {candidates.length} 人</span>
+                <span className="text-xs text-gray-400">
+                  ({rosterSource === 'default' ? '默认数据' : rosterSource})
+                </span>
+              </div>
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                className="hidden"
+                onChange={handleImport}
+              />
+
+              <button
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isActive || isImporting}
+                className={`w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-sm font-medium border-2 transition-all duration-200 ${
+                  isActive
+                    ? 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed'
+                    : 'bg-cny-gold/10 text-cny-red border-cny-gold hover:bg-cny-gold/20 hover:border-cny-gold/80'
+                }`}
+              >
+                <Upload size={16} />
+                {isImporting ? '导入中...' : '导入花名册'}
+              </button>
+
+              <p className="text-xs text-gray-400 text-center">
+                支持 .xlsx / .xls / .csv，取第2列为姓名
+              </p>
+
+              {rosterSource !== 'default' && (
+                <button
+                  onClick={handleRestoreDefaults}
+                  disabled={isActive}
+                  className={`w-full flex items-center justify-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium border transition-all duration-200 ${
+                    isActive
+                      ? 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed'
+                      : 'bg-gray-50 text-gray-600 border-gray-300 hover:bg-gray-100 hover:border-gray-400'
+                  }`}
+                >
+                  <RotateCcw size={12} />
+                  恢复默认演示数据
+                </button>
+              )}
+
+              {rosterSource === 'default' && (
+                <p className="text-xs text-gray-400 text-center italic">
+                  当前使用默认演示数据，可导入花名册替换
+                </p>
+              )}
+           </Card>
+
+           <Card title="当前奖项" className="h-1/4 flex flex-col items-center justify-center">
               {isActive && !isFinished ? (
                 <>
                   <div className="text-4xl font-bold text-cny-red mb-2">{currentTier.name}</div>
@@ -266,7 +383,7 @@ function App() {
               )}
            </Card>
 
-           <Card title="抽奖规则" className="h-2/3 text-sm text-gray-600 leading-relaxed px-6 py-4">
+           <Card title="抽奖规则" className="flex-1 text-sm text-gray-600 leading-relaxed px-6 py-4 overflow-y-auto">
               <ul className="list-disc pl-4 space-y-2">
                 <li>按顺序抽取三等奖、二等奖、一等奖。</li>
                 <li>中奖员工不参与后续奖项。</li>
