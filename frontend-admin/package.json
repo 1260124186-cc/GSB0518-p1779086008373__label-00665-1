@@ -12,9 +12,11 @@
     "canvas-confetti": "^1.9.2",
     "clsx": "^2.1.0",
     "lucide-react": "^0.309.0",
+    "papaparse": "^5.5.3",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
-    "tailwind-merge": "^2.2.0"
+    "tailwind-merge": "^2.2.0",
+    "xlsx": "^0.18.5"
   },
   "devDependencies": {
     "@types/react": "^18.2.43",
