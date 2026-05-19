@@ -1,0 +1,13 @@
+services:
+  web:
+    build:
+      context: ./frontend-admin
+      dockerfile: Dockerfile
+      # Multi-platform support for ARM (M1/M2/M3) and X86
+      platforms:
+        - "linux/amd64"
+        - "linux/arm64"
+    ports:
+      - "8082:80"
+    restart: always
+    container_name: cny-lottery-web
