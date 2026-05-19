@@ -6,8 +6,9 @@ import { LotteryMachine } from './components/LotteryMachine';
 import { WinnerList } from './components/WinnerList';
 import { Background } from './components/Background';
 import { Toast } from './components/Toast';
+import { ImportModal } from './components/ImportModal';
 import { EMPLOYEES } from './data/employees';
-import { Image } from 'lucide-react';
+import { Upload, RotateCcw } from 'lucide-react';
 
 const PRIZE_CONFIG = [
   { name: '三等奖', count: 3 },
@@ -25,27 +26,45 @@ function App() {
   const [toastMsg, setToastMsg] = useState(null);
   const [currentWinner, setCurrentWinner] = useState(null); // 当前抽中的员工
   const [isProcessing, setIsProcessing] = useState(false); // 防止快速重复操作
+  const [showImportModal, setShowImportModal] = useState(false);
+  const [isDefaultData, setIsDefaultData] = useState(true);
 
   // Derived State
   const currentTier = PRIZE_CONFIG[currentTierIndex];
   const isFinished = currentTierIndex >= PRIZE_CONFIG.length;
+  const totalPrizeCount = PRIZE_CONFIG.reduce((sum, tier) => sum + tier.count, 0);
 
   // Effects
   useEffect(() => {
-    // Initialize
+    // Initialize with default data
+    setCandidates([...EMPLOYEES]);
+  }, []);
+
+  useEffect(() => {
     if (!isActive) {
       resetGame();
     }
   }, [isActive]);
 
   const resetGame = () => {
-    setCandidates([...EMPLOYEES]);
     setWinners({ '三等奖': [], '二等奖': [], '一等奖': [] });
     setCurrentTierIndex(0);
     setIsRolling(false);
     setToastMsg(null);
     setCurrentWinner(null);
     setIsProcessing(false);
+  };
+
+  const handleImport = useCallback((names, fileName) => {
+    setCandidates([...names]);
+    setIsDefaultData(false);
+    setToastMsg({ type: 'success', text: `成功导入 ${names.length} 人（${fileName}）` });
+  }, []);
+
+  const handleRestoreDefault = () => {
+    setCandidates([...EMPLOYEES]);
+    setIsDefaultData(true);
+    setToastMsg({ type: 'info', text: '已恢复默认演示数据' });
   };
 
   const handleStartGame = () => {
@@ -205,12 +224,54 @@ function App() {
       {/* Toast */}
       {toastMsg && <Toast message={toastMsg.text} type={toastMsg.type} onClose={() => setToastMsg(null)} />}
 
+      {/* Import Modal */}
+      <ImportModal
+        isOpen={showImportModal}
+        onClose={() => setShowImportModal(false)}
+        onImport={handleImport}
+        minCount={totalPrizeCount}
+      />
+
       {/* Header / Logo */}
       <div className="absolute top-8 left-8 flex items-center gap-4 z-10">
         <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-lg border-2 border-cny-gold">
            <span className="font-bold text-cny-red text-xs">LOGO</span>
         </div>
-        <h1 className="text-3xl font-bold text-white drop-shadow-md">2026 新春年会</h1>
+        <div>
+          <h1 className="text-3xl font-bold text-white drop-shadow-md">2026 新春年会</h1>
+          {!isDefaultData && (
+            <span className="text-xs text-cny-gold/80">已导入自定义名单</span>
+          )}
+        </div>
+      </div>
+
+      {/* Top Right Controls */}
+      <div className="absolute top-8 right-8 flex gap-3 z-20">
+        {!isActive && (
+          <>
+            <button
+              onClick={() => setShowImportModal(true)}
+              className="flex items-center gap-2 px-4 py-2 rounded-full font-medium text-white bg-white/10 backdrop-blur-sm border border-white/30 hover:bg-white/20 transition-all duration-300"
+            >
+              <Upload className="w-4 h-4" />
+              <span>导入花名册</span>
+            </button>
+            {!isDefaultData && (
+              <button
+                onClick={handleRestoreDefault}
+                className="flex items-center gap-2 px-4 py-2 rounded-full font-medium text-white bg-white/10 backdrop-blur-sm border border-white/30 hover:bg-white/20 transition-all duration-300"
+              >
+                <RotateCcw className="w-4 h-4" />
+                <span>恢复演示数据</span>
+              </button>
+            )}
+          </>
+        )}
+        {isActive && (
+          <div className="flex items-center gap-2 px-4 py-2 rounded-full text-sm text-white/60 bg-white/5 backdrop-blur-sm border border-white/10">
+            <span>候选人池: {candidates.length} 人</span>
+          </div>
+        )}
       </div>
 
       <div className="w-full max-w-7xl grid grid-cols-12 gap-8 h-[70vh] z-10">
