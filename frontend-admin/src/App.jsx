@@ -6,8 +6,8 @@ import { LotteryMachine } from './components/LotteryMachine';
 import { WinnerList } from './components/WinnerList';
 import { Background } from './components/Background';
 import { Toast } from './components/Toast';
+import { RosterUpload } from './components/RosterUpload';
 import { EMPLOYEES } from './data/employees';
-import { Image } from 'lucide-react';
 
 const PRIZE_CONFIG = [
   { name: '三等奖', count: 3 },
@@ -48,9 +48,25 @@ function App() {
     setIsProcessing(false);
   };
 
+  const handleImportSuccess = (names) => {
+    setCandidates([...names]);
+    setWinners({ '三等奖': [], '二等奖': [], '一等奖': [] });
+    setCurrentTierIndex(0);
+  };
+
+  const handleRestoreDefault = () => {
+    setCandidates([...EMPLOYEES]);
+    setWinners({ '三等奖': [], '二等奖': [], '一等奖': [] });
+    setCurrentTierIndex(0);
+  };
+
   const handleStartGame = () => {
     setIsActive(true);
-    resetGame();
+    setWinners({ '三等奖': [], '二等奖': [], '一等奖': [] });
+    setCurrentTierIndex(0);
+    setIsRolling(false);
+    setCurrentWinner(null);
+    setIsProcessing(false);
     setToastMsg({ type: 'info', text: '年会抽奖正式开始！' });
   };
 
@@ -210,7 +226,17 @@ function App() {
         <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-lg border-2 border-cny-gold">
            <span className="font-bold text-cny-red text-xs">LOGO</span>
         </div>
-        <h1 className="text-3xl font-bold text-white drop-shadow-md">2026 新春年会</h1>
+        <div>
+          <h1 className="text-3xl font-bold text-white drop-shadow-md">2026 新春年会</h1>
+          <div className="mt-1">
+            <RosterUpload
+              isActive={isActive}
+              onImportSuccess={handleImportSuccess}
+              onRestoreDefault={handleRestoreDefault}
+              showToast={setToastMsg}
+            />
+          </div>
+        </div>
       </div>
 
       <div className="w-full max-w-7xl grid grid-cols-12 gap-8 h-[70vh] z-10">
